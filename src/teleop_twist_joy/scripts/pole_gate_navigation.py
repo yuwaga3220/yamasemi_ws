@@ -57,25 +57,23 @@ class PoleGateNavigation(Node):
         self.max_angular_vel = float(self.declare_parameter("max_angular_vel", 0.5).value)
         self.min_linear_vel = float(self.declare_parameter("min_linear_vel", 0.05).value)
 
-        # Topics and final goal
+        # Topics
         odom_topic = str(self.declare_parameter("odom_topic", "/odom").value)
         scan_topic = str(self.declare_parameter("scan_topic", "scan").value)
         cmd_vel_topic = str(self.declare_parameter("cmd_vel_topic", "/cmd_vel").value)
-        self.final_goal_x = float(self.declare_parameter("final_goal_x", 5.0).value)
-        self.final_goal_y = float(self.declare_parameter("final_goal_y", 0.0).value)
+        self.final_forward_offset = float(
+            self.declare_parameter("final_forward_offset", 1.5).value
+        )
 
         # Runtime states
         self.state = NavState.SEARCH_POLES
         self.odom = Pose2D()
-        self.goals = [[self.final_goal_x, self.final_goal_y]]
+        self.goals: list[list[float]] = []
         self.goal_num = 0
         self.poles_detected = False
         self.approach_point: Point2D | None = None
         self.pass_point: Point2D | None = None
         self.pass_dir: Point2D | None = None
-        self.min_final_forward_after_gate = float(
-            self.declare_parameter("min_final_forward_after_gate", 1.0).value
-        )
         self.pass_progress_thresh = float(self.declare_parameter("pass_progress_thresh", 0.15).value)
 
         self.odom_sub = self.create_subscription(Odometry, odom_topic, self.odom_callback, 10)
@@ -152,23 +150,18 @@ class PoleGateNavigation(Node):
     ) -> None:
         if self.poles_detected:
             return
-        self.poles_detected = True
 
         self.approach_point = approach_point
         self.pass_point = pass_point
         self.pass_dir = self._normalized_direction(approach_point, pass_point)
+        if self.pass_dir is None:
+            self.get_logger().info("Skip gate insertion: invalid pass direction.")
+            return
+        self.poles_detected = True
 
-        final_goal_x = self.final_goal_x
-        final_goal_y = self.final_goal_y
-        if self.pass_dir is not None:
-            ahead = self._dot_from_origin((final_goal_x, final_goal_y), pass_point, self.pass_dir)
-            if ahead < self.min_final_forward_after_gate:
-                dir_x, dir_y = self.pass_dir
-                final_goal_x = pass_point[0] + self.min_final_forward_after_gate * dir_x
-                final_goal_y = pass_point[1] + self.min_final_forward_after_gate * dir_y
-                self.get_logger().info(
-                    "Final goal was behind gate-crossing direction; adjusted to forward side."
-                )
+        dir_x, dir_y = self.pass_dir
+        final_goal_x = pass_point[0] + self.final_forward_offset * dir_x
+        final_goal_y = pass_point[1] + self.final_forward_offset * dir_y
 
         self.goals = [
             [approach_point[0], approach_point[1]],
