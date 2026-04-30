@@ -1,0 +1,20 @@
+# ROS 2 / colcon build artifacts
+build/
+install/
+log/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editor / OS
+.DS_Store
+*.swp
+*.swo
+
+# Cursor / VSCode
+.cursor/
+.vscode/
+
+# Nested repository (managed separately)
+src/yp-spur/

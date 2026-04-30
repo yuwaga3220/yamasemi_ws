@@ -1,0 +1,6 @@
+teleop_twist_joy_node:
+  ros__parameters:
+    max_speed: 0.2
+    max_turn: 0.6
+    axis_linear_x: 1
+    axis_angular_z: 2
